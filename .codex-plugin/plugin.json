@@ -1,0 +1,25 @@
+{
+  "name": "zhenhai-lexiang-mcp",
+  "version": "0.1.0",
+  "description": "Secure local Tencent Lexiang knowledge-base tools for Codex.",
+  "author": {
+    "name": "Zhenhai Association"
+  },
+  "license": "MIT",
+  "keywords": ["tencent-lexiang", "knowledge-base", "mcp"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "震海乐享知识库",
+    "shortDescription": "安全读取腾讯乐享知识库。",
+    "longDescription": "通过本地 MCP 服务安全浏览、检索和读取腾讯乐享知识库；凭据仅保存在用户电脑。",
+    "developerName": "震海会",
+    "category": "Productivity",
+    "capabilities": ["Interactive"],
+    "defaultPrompt": [
+      "帮我配置震海乐享知识库连接。",
+      "在乐享知识库中检索这个问题。",
+      "读取这个乐享知识条目的内容。"
+    ]
+  },
+  "mcpServers": "./.mcp.json"
+}

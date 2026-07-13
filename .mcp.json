@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "zhenhai-lexiang": {
+      "command": "lexiang-mcp",
+      "args": ["serve"]
+    }
+  }
+}
