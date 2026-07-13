@@ -14,26 +14,21 @@
 
 ## 安装
 
-从 [Releases](https://github.com/Lonid-C/zhenhai-lexiang-mcp/releases) 下载源代码 ZIP，解压后运行：
+从 [Releases](https://github.com/Lonid-C/zhenhai-lexiang-mcp/releases) 下载 ZIP 并解压后，只需启动一个文件：
 
 ```bash
-# macOS / Linux
+# macOS：Finder 中双击“安装.command”；首次如被拦截，请右键选择“打开”。
+# Linux：在终端运行
 ./scripts/install.sh
-
-# 或在任意 Python 3.10+ 环境中
-python3 -m pip install --user .
-lexiang-mcp configure
-lexiang-mcp doctor
 ```
 
 Windows PowerShell：
 
 ```powershell
-Set-ExecutionPolicy -Scope Process Bypass
-.\scripts\install.ps1
+# Windows：双击“安装.bat”
 ```
 
-配置向导将以隐藏输入收集以下必填项：`LEXIANG_APP_KEY`、`LEXIANG_APP_SECRET`、`LEXIANG_TEAM_ID`、`LEXIANG_STAFF_ID`。默认知识库 ID 可留空。配置文件位置：
+安装器会自动创建隔离的 Python 环境，随后以隐藏输入收集 `LEXIANG_APP_KEY`、`LEXIANG_APP_SECRET`、`LEXIANG_TEAM_ID`、`LEXIANG_STAFF_ID`，验证连接、列出可访问知识库并让用户按编号选择默认库，最后选择接入的智能体。无需手动安装依赖、编辑 JSON 或配置 PATH。配置文件位置：
 
 | 系统 | 私有配置位置 |
 | --- | --- |
@@ -45,7 +40,7 @@ macOS/Linux 上配置文件权限会自动限制为当前用户。运行 `lexian
 
 ## 连接智能体
 
-安装包会先显示将执行的变更并要求确认：
+如需以后再添加另一个智能体，可运行安装器显示的 `lexiang-mcp` 路径并执行：
 
 ```bash
 lexiang-mcp install --target codex
@@ -85,7 +80,7 @@ lexiang-mcp install --target workbuddy
 ## 开发与发布
 
 ```bash
-python3 -m pip install -e '.[test]'
+python3 -m pip install '.[test]'
 pytest
 python3 scripts/security_check.py
 python3 -m build
@@ -96,4 +91,4 @@ GitHub Actions 会在 macOS、Windows 和 Linux 上测试 Python 3.10–3.12，�
 
 ## English quick start
 
-Install with Python 3.10+, run `lexiang-mcp configure`, then `lexiang-mcp doctor`. Add the local stdio MCP command `lexiang-mcp serve` to your client. Credentials stay in the user-private configuration file and are never included in MCP client configuration or tool responses.
+Double-click the platform installer after extracting the release ZIP. It creates an isolated Python environment, prompts for credentials without echoing them, verifies access, lets the user pick a knowledge base by number, and connects the selected agent. Credentials stay in the user-private configuration file and are never included in MCP client configuration or tool responses.

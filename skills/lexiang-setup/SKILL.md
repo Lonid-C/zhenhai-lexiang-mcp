@@ -10,8 +10,7 @@ description: Guide a user through securely configuring and using the local Zhenh
 若工具返回“配置不完整”或用户尚未配置，请说明需要用户在自己的终端运行：
 
 ```bash
-lexiang-mcp configure
-lexiang-mcp doctor
+lexiang-mcp setup
 ```
 
 不要要求用户在聊天中粘贴 `LEXIANG_APP_SECRET`、App Key 或任何其他密钥；不要尝试读取或显示本地 `.env`。向导会在本机以隐藏输入收集密钥。

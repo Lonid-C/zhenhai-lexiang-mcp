@@ -26,6 +26,9 @@ def main() -> None:
     install = commands.add_parser("install", help="安装到智能体客户端")
     install.add_argument("--target", choices=("codex", "claude", "gemini", "workbuddy"), required=True)
     install.add_argument("--yes", action="store_true", help="跳过写入前确认")
+    setup = commands.add_parser("setup", help="一键完成配置、验证和智能体接入")
+    setup.add_argument("--target", choices=("codex", "claude", "gemini", "workbuddy"), help="跳过智能体选择")
+    setup.add_argument("--yes", action="store_true", help="自动确认客户端配置写入")
     args = parser.parse_args()
     if args.command == "configure":
         configure_command(args.config)
@@ -37,8 +40,10 @@ def main() -> None:
             os.environ["LEXIANG_CONFIG_PATH"] = str(args.config.expanduser())
         from .server import run
         run()
-    else:
+    elif args.command == "install":
         install_command(args.target, args.yes)
+    else:
+        setup_command(args.target, args.yes)
 
 
 def configure_command(path: Path | None = None) -> None:
@@ -51,12 +56,28 @@ def configure_command(path: Path | None = None) -> None:
         "LEXIANG_APP_SECRET": _prompt("LEXIANG_APP_SECRET", existing.get("LEXIANG_APP_SECRET", ""), secret=True),
         "LEXIANG_TEAM_ID": _prompt("LEXIANG_TEAM_ID", existing.get("LEXIANG_TEAM_ID", ""), secret=False),
         "LEXIANG_STAFF_ID": _prompt("LEXIANG_STAFF_ID（乐享通讯录成员帐号）", existing.get("LEXIANG_STAFF_ID", ""), secret=False),
-        "LEXIANG_DEFAULT_SPACE_ID": _prompt("默认知识库 ID（可留空）", existing.get("LEXIANG_DEFAULT_SPACE_ID", ""), secret=False, required=False),
+        "LEXIANG_DEFAULT_SPACE_ID": existing.get("LEXIANG_DEFAULT_SPACE_ID", ""),
         "LEXIANG_REQUEST_TIMEOUT": existing.get("LEXIANG_REQUEST_TIMEOUT", "60"),
     }
     write_values(values, target)
     print(f"配置已安全写入：{target}")
-    print("下一步请运行：lexiang-mcp doctor")
+    _choose_default_space(target)
+
+
+def setup_command(selected_target: str | None, assume_yes: bool) -> None:
+    print("\n欢迎使用震海乐享知识库一键安装向导。")
+    print("整个过程约需两分钟；您的凭据只保存在这台电脑。\n")
+    configure_command()
+    doctor_command()
+    target = selected_target or _select_target()
+    if target:
+        try:
+            install_command(target, assume_yes=True)
+        except SystemExit as exc:
+            print("客户端尚未自动接入：" + str(exc))
+            print("乐享配置仍已完成；安装该客户端后重新运行此向导即可。")
+    print("\n安装完成。请重启所选智能体，然后直接询问乐享知识库。")
+    print("如需再次运行向导：" + sys.argv[0] + " setup")
 
 
 def doctor_command(path: Path | None = None) -> None:
@@ -80,14 +101,15 @@ def doctor_command(path: Path | None = None) -> None:
 
 
 def install_command(target: str, assume_yes: bool) -> None:
+    server_command, server_args = _server_spec()
     commands = {
-        "codex": ["codex", "mcp", "add", "zhenhai-lexiang", "--", "lexiang-mcp", "serve"],
-        "claude": ["claude", "mcp", "add", "--scope", "user", "zhenhai-lexiang", "--", "lexiang-mcp", "serve"],
-        "gemini": ["gemini", "mcp", "add", "--scope", "user", "zhenhai-lexiang", "lexiang-mcp", "serve"],
+        "codex": ["codex", "mcp", "add", "zhenhai-lexiang", "--", server_command, *server_args],
+        "claude": ["claude", "mcp", "add", "--scope", "user", "zhenhai-lexiang", "--", server_command, *server_args],
+        "gemini": ["gemini", "mcp", "add", "--scope", "user", "zhenhai-lexiang", server_command, *server_args],
     }
     if target == "workbuddy":
         path = config_path().parent / "workbuddy-mcp.json"
-        payload = {"mcpServers": {"zhenhai-lexiang": {"command": "lexiang-mcp", "args": ["serve"]}}}
+        payload = {"mcpServers": {"zhenhai-lexiang": {"command": server_command, "args": server_args}}}
         print("将生成可导入的腾讯 WorkBuddy MCP 配置：" + str(path))
         if not _confirm(assume_yes):
             print("已取消。")
@@ -105,6 +127,46 @@ def install_command(target: str, assume_yes: bool) -> None:
         return
     subprocess.run(command, check=True)
     print(f"已安装到 {target}。请重启客户端后验证 MCP 工具列表。")
+
+
+def _choose_default_space(path: Path) -> None:
+    """Use the user's real spaces to avoid making them look up an opaque ID."""
+    try:
+        spaces = LexiangClient(LexiangSettings.load(path)).list_spaces(limit=100)
+    except LexiangError as exc:
+        print("暂时无法验证或列出知识库：" + str(exc))
+        print("配置已保存；检查网络和凭据后可运行 `lexiang-mcp doctor`。")
+        return
+    if not spaces:
+        print("乐享连接成功，但当前帐号没有可访问的知识库。")
+        return
+    print("\n已连接乐享。请选择默认知识库（直接回车选择第一个）：")
+    for index, space in enumerate(spaces, start=1):
+        print(f"  {index}. {space['name']}  [{space['id']}]")
+    while True:
+        value = input("请输入编号 [1]: ").strip() or "1"
+        if value.isdigit() and 1 <= int(value) <= len(spaces):
+            choice = spaces[int(value) - 1]
+            write_values({"LEXIANG_DEFAULT_SPACE_ID": choice["id"]}, path)
+            print("默认知识库已设为：" + choice["name"])
+            return
+        print(f"请输入 1 至 {len(spaces)} 之间的编号。")
+
+
+def _select_target() -> str | None:
+    options = {"1": "codex", "2": "claude", "3": "gemini", "4": "workbuddy", "5": None}
+    print("\n请选择要自动接入的智能体：")
+    print("  1. Codex\n  2. Claude\n  3. Gemini CLI\n  4. 腾讯 WorkBuddy\n  5. 稍后再接入")
+    while True:
+        value = input("请输入编号 [1]: ").strip() or "1"
+        if value in options:
+            return options[value]
+        print("请输入 1 至 5 之间的编号。")
+
+
+def _server_spec() -> tuple[str, list[str]]:
+    """Pin clients to this installation, avoiding a user PATH requirement."""
+    return sys.executable, ["-m", "zhenhai_lexiang_mcp.cli", "serve"]
 
 
 def _prompt(label: str, current: str, *, secret: bool, required: bool = True) -> str:
